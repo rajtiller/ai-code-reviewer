@@ -148,7 +148,7 @@ jobs:
     runs-on: docker            # a label your runner provides
     timeout-minutes: 25
     steps:
-      - uses: https://git.example.com/YOUR_ORG/ai-code-reviewer@v1
+      - uses: https://git.lschaefer.xyz/rajtiller/ai-code-reviewer@v1
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           platform: gitea
