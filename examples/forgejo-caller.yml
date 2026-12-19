@@ -1,0 +1,26 @@
+# Copy to .forgejo/workflows/ai-review.yml (Forgejo) or .gitea/workflows/ai-review.yml (Gitea)
+# in the repository you want reviewed. Add a secret named ANTHROPIC_API_KEY.
+name: AI Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Use a label your runner provides. The image needs bash and network access;
+    # Node is installed by the action unless you pass setup-node: "false".
+    runs-on: docker
+    timeout-minutes: 25
+    steps:
+      - uses: https://git.example.com/YOUR_ORG/ai-code-reviewer@v1
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # The automatic token works for same-repo PRs. A bot account's token
+          # (scope: write:repository, write:issue) gives the reviewer its own identity:
+          # token: ${{ secrets.REVIEWER_TOKEN }}
+          platform: gitea

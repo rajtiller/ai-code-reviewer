@@ -1,0 +1,63 @@
+# Default review configuration. Every key is optional in a repo's own
+# .ai-reviewer.yml; values there are merged over these (lists are replaced,
+# except ignore_paths, which is added to unless `replace_default_ignores: true`).
+
+# Claude model and how hard it should think. Code review is
+# intelligence-sensitive, so the default is the current Opus at high effort.
+model: claude-opus-5-5
+effort: high            # low | medium | high | xhigh | max
+
+# Only findings the model rates at or above this confidence (0-100) are posted.
+confidence_threshold: 80
+
+# Findings below this severity are dropped.  critical | high | medium | low
+min_severity: low
+
+# At most this many inline comments per run; the rest go into the summary.
+max_inline_comments: 25
+
+# When a model declines a request for safety reasons, let the API retry it on
+# a fallback model chosen by refusal category (Anthropic API only).
+refusal_fallback: true
+
+# Skip draft PRs.
+review_drafts: false
+
+# Size limits. Files beyond the limits are listed as "not reviewed" in the
+# summary; nothing is truncated silently.
+max_files: 75
+max_diff_chars: 400000         # whole-PR diff budget
+max_context_chars: 300000      # surrounding-code budget, spent after the diff
+full_file_max_lines: 600       # files up to this size are sent whole
+context_lines: 30              # otherwise, this many lines around each hunk
+
+# Paths are matched with globs against the repo-relative path.
+include_paths: []              # if non-empty, only these are reviewed
+replace_default_ignores: false
+ignore_paths:
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/build/**"
+  - "**/out/**"
+  - "**/coverage/**"
+  - "**/vendor/**"
+  - "**/.next/**"
+  - "**/__generated__/**"
+  - "**/*.generated.*"
+  - "**/*.min.js"
+  - "**/*.min.css"
+  - "**/*.map"
+  - "**/*.snap"
+  - "**/package-lock.json"
+  - "**/yarn.lock"
+  - "**/pnpm-lock.yaml"
+  - "**/Cargo.lock"
+  - "**/go.sum"
+  - "**/poetry.lock"
+  - "**/composer.lock"
+  - "**/Gemfile.lock"
+  - "**/*.{png,jpg,jpeg,gif,webp,ico,svg,pdf,zip,gz,woff,woff2,ttf,eot,mp4,mp3}"
+
+# Project-specific guidance appended to the reviewer prompt, e.g.
+# "All DB access must go through src/db/; flag raw SQL elsewhere."
+extra_instructions: ""

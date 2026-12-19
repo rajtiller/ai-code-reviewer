@@ -1,0 +1,107 @@
+# Reusable workflow: other repositories call this to get an AI review on their PRs.
+#
+#   jobs:
+#     review:
+#       uses: YOUR_ORG/ai-code-reviewer/.github/workflows/review.yml@v1
+#       secrets:
+#         ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+#
+# The reviewer only ever posts comments. The job's token needs nothing beyond
+# `contents: read` and `pull-requests: write`, and the caller must grant those.
+name: AI Code Review (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      reviewer-repository:
+        description: "owner/name of THIS reviewer repository (where action.yml lives)."
+        type: string
+        default: "YOUR_ORG/ai-code-reviewer"
+      reviewer-ref:
+        description: "Tag, branch or SHA of the reviewer to run. Pin a tag or SHA in production."
+        type: string
+        default: "v1"
+      config-path:
+        type: string
+        default: ".ai-reviewer.yml"
+      model:
+        type: string
+        default: ""
+      confidence-threshold:
+        description: "0-100. Empty = use config (default 80)."
+        type: string
+        default: ""
+      ignore-paths:
+        description: "Extra globs to ignore, comma or newline separated."
+        type: string
+        default: ""
+      fail-on-error:
+        type: boolean
+        default: false
+      skip-forks:
+        description: "Skip PRs from forks (they get no secrets and a read-only token)."
+        type: boolean
+        default: true
+      runs-on:
+        type: string
+        default: "ubuntu-latest"
+      timeout-minutes:
+        type: number
+        default: 25
+    secrets:
+      ANTHROPIC_API_KEY:
+        required: true
+      REVIEWER_REPO_TOKEN:
+        description: "Only needed if the reviewer repository is private: a token that can read it."
+        required: false
+    outputs:
+      findings-count:
+        value: ${{ jobs.review.outputs.findings-count }}
+      highest-severity:
+        value: ${{ jobs.review.outputs.highest-severity }}
+
+jobs:
+  review:
+    name: AI review
+    if: >-
+      github.event_name != 'pull_request' ||
+      !inputs.skip-forks ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: ai-code-review-${{ github.repository }}-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
+    outputs:
+      findings-count: ${{ steps.review.outputs.findings-count }}
+      highest-severity: ${{ steps.review.outputs.highest-severity }}
+    steps:
+      - name: Check reviewer-repository is set
+        if: ${{ inputs.reviewer-repository == 'YOUR_ORG/ai-code-reviewer' }}
+        run: |
+          echo "::error::Set the default of 'reviewer-repository' in this workflow (or pass it) to the reviewer's real owner/name."
+          exit 1
+
+      - name: Check out the reviewer (not the code under review)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.reviewer-repository }}
+          ref: ${{ inputs.reviewer-ref }}
+          path: .ai-code-reviewer
+          token: ${{ secrets.REVIEWER_REPO_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Review
+        id: review
+        uses: ./.ai-code-reviewer
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          token: ${{ github.token }}
+          config-path: ${{ inputs.config-path }}
+          model: ${{ inputs.model }}
+          confidence-threshold: ${{ inputs.confidence-threshold }}
+          ignore-paths: ${{ inputs.ignore-paths }}
+          fail-on-error: ${{ inputs.fail-on-error }}

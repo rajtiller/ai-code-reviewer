@@ -1,0 +1,77 @@
+name: "AI Code Reviewer"
+description: "Independent, comment-only pull request reviewer powered by Claude. Never approves, requests changes or merges."
+author: "ai-code-reviewer"
+branding:
+  icon: "eye"
+  color: "orange"
+
+inputs:
+  anthropic-api-key:
+    description: "Anthropic API key. Pass it from a secret: secrets.ANTHROPIC_API_KEY."
+    required: true
+  token:
+    description: "Token used to read the PR and post comments. Needs read access to contents and write access to pull requests/issues."
+    required: false
+    default: ${{ github.token }}
+  platform:
+    description: "auto | github | gitea (Gitea and Forgejo use the same API)."
+    required: false
+    default: "auto"
+  config-path:
+    description: "Path, in the reviewed repo, of an optional config file. It is read from the PR's BASE commit so a PR cannot change its own review rules."
+    required: false
+    default: ".ai-reviewer.yml"
+  model:
+    description: "Overrides `model` from the config file."
+    required: false
+    default: ""
+  confidence-threshold:
+    description: "Overrides `confidence_threshold` (0-100) from the config file."
+    required: false
+    default: ""
+  ignore-paths:
+    description: "Extra glob patterns to ignore, comma or newline separated. Added to the config file's list."
+    required: false
+    default: ""
+  pr-number:
+    description: "PR number. Defaults to the number in the triggering event."
+    required: false
+    default: ""
+  fail-on-error:
+    description: "If 'true', the step fails when the review itself errors (API down, bad key). Default 'false': a warning, so the reviewer never blocks a PR by accident."
+    required: false
+    default: "false"
+  setup-node:
+    description: "Set to 'false' if the runner already provides Node.js >= 20."
+    required: false
+    default: "true"
+
+outputs:
+  findings-count:
+    description: "Number of findings that passed the confidence threshold."
+    value: ${{ steps.review.outputs.findings-count }}
+  highest-severity:
+    description: "critical | high | medium | low | none"
+    value: ${{ steps.review.outputs.highest-severity }}
+
+runs:
+  using: "composite"
+  steps:
+    - if: ${{ inputs.setup-node == 'true' }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: "24"
+    - id: review
+      shell: bash
+      run: node "${{ github.action_path }}/dist/index.cjs"
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        REVIEWER_TOKEN: ${{ inputs.token }}
+        REVIEWER_PLATFORM: ${{ inputs.platform }}
+        REVIEWER_CONFIG_PATH: ${{ inputs.config-path }}
+        REVIEWER_MODEL: ${{ inputs.model }}
+        REVIEWER_CONFIDENCE_THRESHOLD: ${{ inputs.confidence-threshold }}
+        REVIEWER_IGNORE_PATHS: ${{ inputs.ignore-paths }}
+        REVIEWER_PR_NUMBER: ${{ inputs.pr-number }}
+        REVIEWER_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+        REVIEWER_ACTION_PATH: ${{ github.action_path }}

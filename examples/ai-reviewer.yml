@@ -1,0 +1,15 @@
+# Copy to .ai-reviewer.yml at the root of a reviewed repository (all keys optional).
+# It is read from the PR's base branch, so changes to it take effect after merge.
+
+confidence_threshold: 80
+min_severity: low
+max_inline_comments: 20
+
+ignore_paths:
+  - "docs/**"
+  - "**/*.md"
+  - "migrations/**/*.sql"
+
+extra_instructions: |
+  This is a multi-tenant API. Every database query must be scoped by tenant_id;
+  flag queries that are not. Money is stored in integer cents, never floats.
