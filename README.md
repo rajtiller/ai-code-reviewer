@@ -164,7 +164,7 @@ Unknown keys and out-of-range values are rejected with a message in the PR summa
 
 | Key | Default | Meaning |
 |---|---|---|
-| `model` | `claude-opus-5-5` | Claude model. Use Claude 4.6 or later; adaptive thinking and `effort` are always sent. |
+| `model` | `claude-haiku-5-5` | Claude model. Haiku 5.5 is the cheapest; `claude-sonnet-5-5` and `claude-opus-5-5` find more subtle bugs at higher cost. Use Claude 4.6 or later; adaptive thinking and `effort` are always sent. |
 | `effort` | `high` | `low` · `medium` · `high` · `xhigh` · `max`. Higher effort finds more and costs more. |
 | `confidence_threshold` | `80` | Findings below this confidence (0–100) are hidden. Recommended range: 75–85. |
 | `min_severity` | `low` | Drop findings below this severity. |
@@ -222,7 +222,8 @@ extra_instructions: |
 - One Claude request per run. The system prompt is cached, so re-runs within the cache lifetime pay less for it. Token usage is printed in the job log.
 - The default diff and context budgets (about 700k characters together) fit within the model's 1M-token context window. Files beyond the budgets are listed in the summary as not reviewed. Raise the budgets, narrow `include_paths`, or split the PR.
 - Each push triggers a fresh review. `concurrency` with `cancel-in-progress` cancels a review still running for an older commit.
-- To cut costs: lower `effort`, set `model: claude-sonnet-5-5`, or use `min_severity: medium`.
+- Approximate cost per review of a medium PR (~60K tokens in, ~8K out): Haiku 5.5 about $0.01 (the default), Sonnet 5.5 about $0.20, Opus 5.5 about $0.40. Haiku's input price rises from $0.10 to $0.50 per million tokens once a prompt exceeds 100K tokens, so very large PRs cost more.
+- To find more bugs, set `model: claude-sonnet-5-5` or `claude-opus-5-5` in `.ai-reviewer.yml`, or pass the `model` input. To cut costs further, lower `effort` or use `min_severity: medium`.
 
 ## Troubleshooting
 

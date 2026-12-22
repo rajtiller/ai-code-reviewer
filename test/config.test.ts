@@ -6,7 +6,7 @@ const defaults = loadDefaultConfig();
 describe("config", () => {
   it("loads valid defaults", () => {
     expect(defaults.confidence_threshold).toBe(80);
-    expect(defaults.model).toBe("claude-opus-5-5");
+    expect(defaults.model).toBe("claude-haiku-5-5");
     expect(defaults.ignore_paths).toContain("**/node_modules/**");
   });
 

@@ -2,9 +2,11 @@
 # .ai-reviewer.yml; values there are merged over these (lists are replaced,
 # except ignore_paths, which is added to unless `replace_default_ignores: true`).
 
-# Claude model and how hard it should think. Code review is
-# intelligence-sensitive, so the default is the current Opus at high effort.
-model: claude-opus-5-5
+# Claude model and how hard it should think. The default is Haiku 5.5, the
+# cheapest current model (about a cent per review). It catches clear bugs but
+# misses more subtle ones; for deeper reviews use claude-sonnet-5-5 (about 20x
+# the cost) or claude-opus-5-5 (about 40x).
+model: claude-haiku-5-5
 effort: high            # low | medium | high | xhigh | max
 
 # Only findings the model rates at or above this confidence (0-100) are posted.
