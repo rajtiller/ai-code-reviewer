@@ -93,3 +93,28 @@ describe("output schema", () => {
     expect(ModelReviewSchema.parse(sample)).toEqual(sample);
   });
 });
+
+describe("auto-fix output", () => {
+  const { files } = selectFiles([{ path: "src/g.js", status: "modified", patch: "@@ -1 +1,3 @@\n x\n+y\n+z" }], cfg);
+  const mk = (title: string, severity: "critical" | "high" | "medium" | "low", line: number) => ({
+    path: "src/g.js", line, end_line: null, severity, category: "logic" as const, confidence: 90,
+    title, explanation: `${title} explained.`, suggestion: severity === "high" ? "return x;" : null,
+  });
+  const res = filterFindings([mk("Low thing", "low", 2), mk("High thing", "high", 3), mk("Medium thing", "medium", 1)], files, cfg, new Set());
+
+  it("selects findings at or above the minimum severity, most severe first", async () => {
+    const { selectFixable } = await import("../src/format.js");
+    expect(selectFixable(res.kept, "medium").map((f) => f.title)).toEqual(["High thing", "Medium thing"]);
+    expect(selectFixable(res.kept, "low")).toHaveLength(3);
+    expect(selectFixable(res.kept, "critical")).toHaveLength(0);
+  });
+
+  it("renders a Markdown list with locations and suggested fixes", async () => {
+    const { fixFindingsMarkdown, selectFixable } = await import("../src/format.js");
+    const md = fixFindingsMarkdown(selectFixable(res.kept, "medium"));
+    expect(md).toContain("### 1. [high] High thing");
+    expect(md).toContain("- File: `src/g.js`, line 3");
+    expect(md).toContain("```js\nreturn x;\n```");
+    expect(md).toContain("### 2. [medium] Medium thing");
+  });
+});

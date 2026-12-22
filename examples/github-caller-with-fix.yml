@@ -1,0 +1,38 @@
+# Review every PR, then have Claude fix medium-or-higher findings on the PR branch.
+# Copy to .github/workflows/ai-review.yml in the repository you want reviewed.
+#
+# One-time setup in that repository:
+#   1. Install the Claude GitHub App on it: https://github.com/apps/claude
+#   2. Secrets: ANTHROPIC_API_KEY (for the review), and for the fixer either
+#      CLAUDE_CODE_OAUTH_TOKEN (Claude Pro/Max, from `claude setup-token`)
+#      or reuse ANTHROPIC_API_KEY.
+name: AI Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  review:
+    uses: rajtiller/ai-code-reviewer/.github/workflows/review.yml@v1
+    with:
+      fix-min-severity: medium   # critical | high | medium | low
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+  fix:
+    needs: review
+    if: needs.review.outputs.fix-count != '' && needs.review.outputs.fix-count != '0'
+    uses: rajtiller/ai-code-reviewer/.github/workflows/fix.yml@v1
+    with:
+      findings: ${{ needs.review.outputs.fix-findings }}
+      # model: claude-sonnet-5-5
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      # ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # if you don't use a subscription token

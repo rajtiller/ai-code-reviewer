@@ -16,6 +16,7 @@ It works with **GitHub** and with **Gitea / Forgejo**. It lives in its own repos
 - [How it works](#how-it-works)
 - [Repository layout](#repository-layout)
 - [Setup on GitHub](#setup-on-github)
+- [Automatic fixes (optional)](#automatic-fixes-optional)
 - [Setup on Gitea / Forgejo](#setup-on-gitea--forgejo)
 - [Configuration](#configuration)
 - [Security model](#security-model)
@@ -58,6 +59,7 @@ ai-code-reviewer/
 ├── action.yml                    # Composite action (GitHub + Gitea/Forgejo)
 ├── .github/workflows/
 │   ├── review.yml                # Reusable workflow other GitHub repos call
+│   ├── fix.yml                   # Optional: Claude fixes the findings on the PR branch
 │   └── ci.yml                    # Typecheck, tests, build; checks dist/ is current
 ├── config/default-config.yml     # Default review settings (documented)
 ├── prompts/system.md             # Reviewer system prompt
@@ -118,6 +120,28 @@ jobs:
 Instead of the reusable workflow, you can call the action directly with `uses: rajtiller/ai-code-reviewer@v1`; see [`examples/github-action-direct.yml`](examples/github-action-direct.yml).
 
 Reusable-workflow inputs: `config-path`, `model`, `confidence-threshold`, `ignore-paths`, `fail-on-error`, `skip-forks` (default `true`), `runs-on`, `timeout-minutes`. Outputs: `findings-count`, `highest-severity`.
+
+## Automatic fixes (optional)
+
+The reviewer itself only comments. If you want the problems fixed too, add the separate **fix workflow**. After a review finds issues at or above `fix-min-severity` (default `medium`), it starts [Claude Code](https://github.com/anthropics/claude-code-action) on the PR branch. Claude checks each finding, fixes the real ones with minimal changes, and pushes one commit named "Fix AI review findings". That push triggers a fresh review, so the fix gets checked too.
+
+Safeguards:
+- It only pushes commits to the PR branch. It never merges, approves, force-pushes or opens PRs.
+- It runs once per human push. It never reacts to its own commits (`claude[bot]`), so it can't loop.
+- It skips fork PRs, and it won't edit `.github/` or `.ai-reviewer.yml`.
+- It can only edit files and use git. It doesn't run your build or tests unless you allow them through `extra-claude-args` (for example `--allowedTools "Bash(npm test:*)"`).
+
+Use it only in repositories where everyone who can push a branch is trusted, since Claude works on PR branches with write access.
+
+### Setup
+
+1. **Install the Claude GitHub App** on the repository: <https://github.com/apps/claude>. Claude pushes through it.
+2. **Add a credential for Claude Code** as a repository secret. Either:
+   - `CLAUDE_CODE_OAUTH_TOKEN`: uses your Claude Pro or Max subscription. Generate it on your own computer with `claude setup-token` (needs [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) installed), or
+   - reuse `ANTHROPIC_API_KEY` (pay per use).
+3. **Replace the caller workflow** with [`examples/github-caller-with-fix.yml`](examples/github-caller-with-fix.yml). It grants the write permissions the fixer needs and chains `fix.yml` after `review.yml`.
+
+`fix.yml` inputs: `findings` (required, from the review), `model` (default `claude-sonnet-5-5`), `max-turns` (default 40), `extra-claude-args`, `runs-on`, `timeout-minutes`. `review.yml` gains the input `fix-min-severity` and the outputs `fix-count` and `fix-findings`.
 
 ## Setup on Gitea / Forgejo
 

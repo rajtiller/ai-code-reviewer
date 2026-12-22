@@ -1,5 +1,6 @@
 // Minimal workflow-command logger. Works on GitHub Actions and Gitea/Forgejo
 // Actions (both understand ::warning:: / ::error:: / ::group::).
+import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 
 const escapeData = (s: string) =>
@@ -24,5 +25,7 @@ export const log = {
 export function setOutput(name: string, value: string): void {
   const file = process.env.GITHUB_OUTPUT;
   if (!file) return;
-  appendFileSync(file, `${name}=${value.replace(/\n/g, " ")}\n`);
+  // Heredoc form so multi-line values survive.
+  const delim = `ghadelimiter_${randomUUID()}`;
+  appendFileSync(file, `${name}<<${delim}\n${value}\n${delim}\n`);
 }

@@ -1,4 +1,4 @@
-import { SEVERITIES, type Severity } from "./config.js";
+import { SEVERITIES, severityRank, type Severity } from "./config.js";
 import type { SkippedFile } from "./context.js";
 import type { FilterResult, PlacedFinding } from "./filter.js";
 
@@ -155,4 +155,33 @@ const indent = (s: string, n: number) =>
 function clamp(body: string): string {
   if (body.length <= MAX_COMMENT_CHARS) return body;
   return `${body.slice(0, MAX_COMMENT_CHARS - 200)}\n\n…\n\n_Summary truncated: too long for one comment. See the inline comments._\n\n${FOOTER}`;
+}
+
+const MAX_FIX_CHARS = 50_000;
+
+/** Findings at or above `min` severity, in the order they should be fixed. */
+export function selectFixable(findings: PlacedFinding[], min: Severity): PlacedFinding[] {
+  return findings.filter((f) => severityRank(f.severity) >= severityRank(min));
+}
+
+/** Plain Markdown list of findings for the auto-fix step's prompt. */
+export function fixFindingsMarkdown(findings: PlacedFinding[]): string {
+  const parts: string[] = [];
+  let used = 0;
+  findings.forEach((f, i) => {
+    const range = f.end_line && f.end_line > f.line ? `lines ${f.line}-${f.end_line}` : `line ${f.line}`;
+    const block = [
+      `### ${i + 1}. [${f.severity}] ${f.title}`,
+      `- File: \`${f.path}\`, ${range}`,
+      `- Category: ${f.category}; reviewer confidence: ${f.confidence}%`,
+      "",
+      f.explanation.trim(),
+      ...(f.suggestion?.trim() ? ["", "Reviewer's suggested fix:", fence(f.suggestion, langFor(f.path))] : []),
+    ].join("\n");
+    if (used + block.length > MAX_FIX_CHARS) return;
+    used += block.length;
+    parts.push(block);
+  });
+  if (parts.length < findings.length) parts.push(`(${findings.length - parts.length} more finding(s) omitted for length.)`);
+  return parts.join("\n\n");
 }

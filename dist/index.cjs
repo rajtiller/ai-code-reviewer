@@ -67718,6 +67718,7 @@ function makePathFilter(include, ignore2) {
 }
 
 // src/logger.ts
+var import_node_crypto = require("node:crypto");
 var import_node_fs2 = require("node:fs");
 var escapeData = (s) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
 var log = {
@@ -67738,7 +67739,10 @@ var log = {
 function setOutput(name, value) {
   const file2 = process.env.GITHUB_OUTPUT;
   if (!file2) return;
-  (0, import_node_fs2.appendFileSync)(file2, `${name}=${value.replace(/\n/g, " ")}
+  const delim = `ghadelimiter_${(0, import_node_crypto.randomUUID)()}`;
+  (0, import_node_fs2.appendFileSync)(file2, `${name}<<${delim}
+${value}
+${delim}
 `);
 }
 
@@ -67862,11 +67866,11 @@ async function mapLimit(items, limit2, fn) {
 }
 
 // src/filter.ts
-var import_node_crypto = require("node:crypto");
+var import_node_crypto2 = require("node:crypto");
 var FINGERPRINT_RE = /<!-- ai-review-fp:([a-f0-9]{16}) -->/g;
 function fingerprint(f) {
   const norm = f.title.toLowerCase().replace(/`/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-  return (0, import_node_crypto.createHash)("sha256").update(`${f.path}
+  return (0, import_node_crypto2.createHash)("sha256").update(`${f.path}
 ${f.category}
 ${norm}`).digest("hex").slice(0, 16);
 }
@@ -68088,6 +68092,30 @@ function clamp(body) {
 _Summary truncated: too long for one comment. See the inline comments._
 
 ${FOOTER}`;
+}
+var MAX_FIX_CHARS = 5e4;
+function selectFixable(findings, min) {
+  return findings.filter((f) => severityRank(f.severity) >= severityRank(min));
+}
+function fixFindingsMarkdown(findings) {
+  const parts = [];
+  let used = 0;
+  findings.forEach((f, i) => {
+    const range = f.end_line && f.end_line > f.line ? `lines ${f.line}-${f.end_line}` : `line ${f.line}`;
+    const block = [
+      `### ${i + 1}. [${f.severity}] ${f.title}`,
+      `- File: \`${f.path}\`, ${range}`,
+      `- Category: ${f.category}; reviewer confidence: ${f.confidence}%`,
+      "",
+      f.explanation.trim(),
+      ...f.suggestion?.trim() ? ["", "Reviewer's suggested fix:", fence(f.suggestion, langFor(f.path))] : []
+    ].join("\n");
+    if (used + block.length > MAX_FIX_CHARS) return;
+    used += block.length;
+    parts.push(block);
+  });
+  if (parts.length < findings.length) parts.push(`(${findings.length - parts.length} more finding(s) omitted for length.)`);
+  return parts.join("\n\n");
 }
 
 // src/platform/http.ts
@@ -68620,6 +68648,15 @@ async function main() {
   const token = env.REVIEWER_TOKEN?.trim() || env.GITHUB_TOKEN?.trim() || "";
   log.mask(apiKey);
   log.mask(token);
+  setOutput("findings-count", "0");
+  setOutput("highest-severity", "none");
+  setOutput("fix-count", "0");
+  setOutput("fix-findings", "");
+  const fixMin = env.REVIEWER_FIX_MIN_SEVERITY?.trim().toLowerCase() || "medium";
+  if (!SEVERITIES.includes(fixMin)) {
+    log.error(`fix-min-severity must be one of ${SEVERITIES.join(", ")}, got "${env.REVIEWER_FIX_MIN_SEVERITY}"`);
+    return failOnError ? 1 : 0;
+  }
   if (!token) {
     log.error("No token to talk to the code host. Pass `token` (defaults to github.token).");
     return failOnError ? 1 : 0;
@@ -68682,8 +68719,6 @@ ${input2.skipped.map((s) => `- \`${s.path}\`: ${s.reason}`).join("\n")}` : "Ever
         pr.headSha
       )
     );
-    setOutput("findings-count", "0");
-    setOutput("highest-severity", "none");
     return 0;
   }
   const systemPrompt = (0, import_node_fs3.readFileSync)(import_node_path2.default.join(assetDir(), "prompts", "system.md"), "utf8");
@@ -68725,7 +68760,10 @@ ${input2.skipped.map((s) => `- \`${s.path}\`: ${s.reason}`).join("\n")}` : "Ever
   );
   setOutput("findings-count", String(filtered.kept.length));
   setOutput("highest-severity", filtered.kept[0]?.severity ?? "none");
-  log.info("Review posted.");
+  const fixable = selectFixable(filtered.kept, fixMin);
+  setOutput("fix-count", String(fixable.length));
+  setOutput("fix-findings", fixFindingsMarkdown(fixable));
+  log.info(`Review posted. ${fixable.length} finding(s) at or above "${fixMin}" are available to the auto-fix step.`);
   return 0;
 }
 async function postInline(platform, n, sha, findings) {

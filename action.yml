@@ -41,6 +41,10 @@ inputs:
     description: "If 'true', the step fails when the review itself errors (API down, bad key). Default 'false': a warning, so the reviewer never blocks a PR by accident."
     required: false
     default: "false"
+  fix-min-severity:
+    description: "Lowest severity included in the fix-findings output used by the optional auto-fix workflow: critical | high | medium | low."
+    required: false
+    default: "medium"
   setup-node:
     description: "Set to 'false' if the runner already provides Node.js >= 20."
     required: false
@@ -53,6 +57,12 @@ outputs:
   highest-severity:
     description: "critical | high | medium | low | none"
     value: ${{ steps.review.outputs.highest-severity }}
+  fix-count:
+    description: "Number of findings at or above fix-min-severity."
+    value: ${{ steps.review.outputs.fix-count }}
+  fix-findings:
+    description: "Those findings as Markdown, for the auto-fix workflow's prompt."
+    value: ${{ steps.review.outputs.fix-findings }}
 
 runs:
   using: "composite"
@@ -74,4 +84,5 @@ runs:
         REVIEWER_IGNORE_PATHS: ${{ inputs.ignore-paths }}
         REVIEWER_PR_NUMBER: ${{ inputs.pr-number }}
         REVIEWER_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+        REVIEWER_FIX_MIN_SEVERITY: ${{ inputs.fix-min-severity }}
         REVIEWER_ACTION_PATH: ${{ github.action_path }}

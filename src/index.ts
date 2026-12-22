@@ -1,10 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { assetDir, loadDefaultConfig, resolveConfig, type ReviewConfig } from "./config.js";
+import { assetDir, loadDefaultConfig, resolveConfig, SEVERITIES, type ReviewConfig, type Severity } from "./config.js";
 import { buildReviewInput } from "./context.js";
 import { collectFingerprints, filterFindings, type PlacedFinding } from "./filter.js";
-import { inlineCommentBody, noticeBody, SUMMARY_MARKER, summaryBody } from "./format.js";
+import { fixFindingsMarkdown, inlineCommentBody, noticeBody, selectFixable, SUMMARY_MARKER, summaryBody } from "./format.js";
 import { log, setOutput } from "./logger.js";
 import { createPlatform, detectPlatformKind } from "./platform/detect.js";
 import { HttpError } from "./platform/http.js";
@@ -19,6 +19,17 @@ async function main(): Promise<number> {
   const token = env.REVIEWER_TOKEN?.trim() || env.GITHUB_TOKEN?.trim() || "";
   log.mask(apiKey);
   log.mask(token);
+
+  // Defaults, so a run that stops early never leaves the auto-fix step guessing.
+  setOutput("findings-count", "0");
+  setOutput("highest-severity", "none");
+  setOutput("fix-count", "0");
+  setOutput("fix-findings", "");
+  const fixMin = (env.REVIEWER_FIX_MIN_SEVERITY?.trim().toLowerCase() || "medium") as Severity;
+  if (!SEVERITIES.includes(fixMin)) {
+    log.error(`fix-min-severity must be one of ${SEVERITIES.join(", ")}, got "${env.REVIEWER_FIX_MIN_SEVERITY}"`);
+    return failOnError ? 1 : 0;
+  }
 
   if (!token) {
     log.error("No token to talk to the code host. Pass `token` (defaults to github.token).");
@@ -92,8 +103,6 @@ async function main(): Promise<number> {
         pr.headSha,
       ),
     );
-    setOutput("findings-count", "0");
-    setOutput("highest-severity", "none");
     return 0;
   }
 
@@ -141,7 +150,10 @@ async function main(): Promise<number> {
 
   setOutput("findings-count", String(filtered.kept.length));
   setOutput("highest-severity", filtered.kept[0]?.severity ?? "none");
-  log.info("Review posted.");
+  const fixable = selectFixable(filtered.kept, fixMin);
+  setOutput("fix-count", String(fixable.length));
+  setOutput("fix-findings", fixFindingsMarkdown(fixable));
+  log.info(`Review posted. ${fixable.length} finding(s) at or above "${fixMin}" are available to the auto-fix step.`);
   return 0;
 }
 

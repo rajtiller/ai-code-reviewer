@@ -34,6 +34,10 @@ on:
       fail-on-error:
         type: boolean
         default: false
+      fix-min-severity:
+        description: "Lowest severity passed to the optional auto-fix workflow (fix.yml)."
+        type: string
+        default: "medium"
       skip-forks:
         description: "Skip PRs from forks (they get no secrets and a read-only token)."
         type: boolean
@@ -52,6 +56,10 @@ on:
         value: ${{ jobs.review.outputs.findings-count }}
       highest-severity:
         value: ${{ jobs.review.outputs.highest-severity }}
+      fix-count:
+        value: ${{ jobs.review.outputs.fix-count }}
+      fix-findings:
+        value: ${{ jobs.review.outputs.fix-findings }}
 
 jobs:
   review:
@@ -71,6 +79,8 @@ jobs:
     outputs:
       findings-count: ${{ steps.review.outputs.findings-count }}
       highest-severity: ${{ steps.review.outputs.highest-severity }}
+      fix-count: ${{ steps.review.outputs.fix-count }}
+      fix-findings: ${{ steps.review.outputs.fix-findings }}
     steps:
       - name: Review
         id: review
@@ -84,3 +94,4 @@ jobs:
           confidence-threshold: ${{ inputs.confidence-threshold }}
           ignore-paths: ${{ inputs.ignore-paths }}
           fail-on-error: ${{ inputs.fail-on-error }}
+          fix-min-severity: ${{ inputs.fix-min-severity }}
