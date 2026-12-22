@@ -83,17 +83,11 @@ ai-code-reviewer/
 
 ## Setup on GitHub
 
-### 1. Publish this repository
+### 1. Let other repositories use the reviewer
 
-Push this repository to GitHub, for example as `YOUR_ORG/ai-code-reviewer`, then tag a release:
+The reviewer lives at [`rajtiller/ai-code-reviewer`](https://github.com/rajtiller/ai-code-reviewer) and callers pin the `v1` tag.
 
-```bash
-git tag v1 && git push origin v1
-```
-
-In `.github/workflows/review.yml`, change the default of `reviewer-repository` from `YOUR_ORG/ai-code-reviewer` to the real name. Callers can also pass it explicitly.
-
-If the reviewer repository is **private**, either allow access from other repos (*Settings → Actions → General → Access*) or give callers a `REVIEWER_REPO_TOKEN` secret that can read it.
+While the repository is **private**, allow your other repositories to use it: in this repo, open *Settings → Actions → General → Access* and choose *Accessible from repositories owned by the user 'rajtiller'*. Only repositories you own can then call it. Make it public if anyone else's repositories should be able to.
 
 ### 2. Add the API key to each reviewed repository
 
@@ -116,23 +110,20 @@ permissions:
 
 jobs:
   review:
-    uses: YOUR_ORG/ai-code-reviewer/.github/workflows/review.yml@v1
-    with:
-      reviewer-repository: YOUR_ORG/ai-code-reviewer
-      reviewer-ref: v1
+    uses: rajtiller/ai-code-reviewer/.github/workflows/review.yml@v1
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-Instead of the reusable workflow, you can call the action directly with `uses: YOUR_ORG/ai-code-reviewer@v1`; see [`examples/github-action-direct.yml`](examples/github-action-direct.yml).
+Instead of the reusable workflow, you can call the action directly with `uses: rajtiller/ai-code-reviewer@v1`; see [`examples/github-action-direct.yml`](examples/github-action-direct.yml).
 
-Reusable-workflow inputs: `reviewer-repository`, `reviewer-ref`, `config-path`, `model`, `confidence-threshold`, `ignore-paths`, `fail-on-error`, `skip-forks` (default `true`), `runs-on`, `timeout-minutes`. Outputs: `findings-count`, `highest-severity`.
+Reusable-workflow inputs: `config-path`, `model`, `confidence-threshold`, `ignore-paths`, `fail-on-error`, `skip-forks` (default `true`), `runs-on`, `timeout-minutes`. Outputs: `findings-count`, `highest-severity`.
 
 ## Setup on Gitea / Forgejo
 
 Forgejo and Gitea Actions run the same composite action. In the reviewed repository, call it by full URL.
 
-1. Push this repository to your instance and tag it `v1`. Make sure runners can clone it: a public repository is simplest.
+1. Make sure your runners can fetch the action. Forgejo runners fetch it without logging in, so either make `github.com/rajtiller/ai-code-reviewer` public, or mirror it into your Forgejo instance and use that URL in step 3.
 2. Add a repository or organization secret **`ANTHROPIC_API_KEY`**.
 3. Create `.forgejo/workflows/ai-review.yml` (or `.gitea/workflows/ai-review.yml`), as in [`examples/forgejo-caller.yml`](examples/forgejo-caller.yml):
 
@@ -148,7 +139,7 @@ jobs:
     runs-on: docker            # a label your runner provides
     timeout-minutes: 25
     steps:
-      - uses: https://git.lschaefer.xyz/rajtiller/ai-code-reviewer@v1
+      - uses: https://github.com/rajtiller/ai-code-reviewer@v1
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           platform: gitea
@@ -271,4 +262,4 @@ To change what the reviewer looks for, edit [`prompts/system.md`](prompts/system
 
 1. `npm run check` (typecheck, tests, build), then commit `dist/`.
 2. Tag: `git tag v1.2.0 && git push origin v1.2.0`, then move the major tag: `git tag -f v1 && git push -f origin v1`.
-3. Callers that pin `@v1` pick up the change. Pin a full commit SHA if you need immutable versions.
+3. Callers that pin `@v1` pick up the change. The reusable workflow runs the action at `@v1` too, so for a new major version update the `uses:` line in `.github/workflows/review.yml` along with the tag. Pin a full commit SHA if you need immutable versions.

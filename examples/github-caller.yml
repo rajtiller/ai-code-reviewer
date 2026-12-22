@@ -12,12 +12,9 @@ permissions:
 
 jobs:
   review:
-    uses: YOUR_ORG/ai-code-reviewer/.github/workflows/review.yml@v1
-    with:
-      reviewer-repository: YOUR_ORG/ai-code-reviewer
-      reviewer-ref: v1
-      # confidence-threshold: "75"
-      # ignore-paths: "docs/**, **/*.md"
+    uses: rajtiller/ai-code-reviewer/.github/workflows/review.yml@v1
+    # with:
+    #   confidence-threshold: "75"
+    #   ignore-paths: "docs/**, **/*.md"
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      # REVIEWER_REPO_TOKEN: ${{ secrets.REVIEWER_REPO_TOKEN }}  # only if the reviewer repo is private

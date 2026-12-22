@@ -2,25 +2,21 @@
 #
 #   jobs:
 #     review:
-#       uses: YOUR_ORG/ai-code-reviewer/.github/workflows/review.yml@v1
+#       uses: rajtiller/ai-code-reviewer/.github/workflows/review.yml@v1
 #       secrets:
 #         ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 #
 # The reviewer only ever posts comments. The job's token needs nothing beyond
 # `contents: read` and `pull-requests: write`, and the caller must grant those.
+#
+# While this repository is private, allow other repositories to use it:
+# Settings → Actions → General → Access → "Accessible from repositories owned by
+# the user 'rajtiller'". Only repositories you own can call it then.
 name: AI Code Review (reusable)
 
 on:
   workflow_call:
     inputs:
-      reviewer-repository:
-        description: "owner/name of THIS reviewer repository (where action.yml lives)."
-        type: string
-        default: "YOUR_ORG/ai-code-reviewer"
-      reviewer-ref:
-        description: "Tag, branch or SHA of the reviewer to run. Pin a tag or SHA in production."
-        type: string
-        default: "v1"
       config-path:
         type: string
         default: ".ai-reviewer.yml"
@@ -51,9 +47,6 @@ on:
     secrets:
       ANTHROPIC_API_KEY:
         required: true
-      REVIEWER_REPO_TOKEN:
-        description: "Only needed if the reviewer repository is private: a token that can read it."
-        required: false
     outputs:
       findings-count:
         value: ${{ jobs.review.outputs.findings-count }}
@@ -79,24 +72,10 @@ jobs:
       findings-count: ${{ steps.review.outputs.findings-count }}
       highest-severity: ${{ steps.review.outputs.highest-severity }}
     steps:
-      - name: Check reviewer-repository is set
-        if: ${{ inputs.reviewer-repository == 'YOUR_ORG/ai-code-reviewer' }}
-        run: |
-          echo "::error::Set the default of 'reviewer-repository' in this workflow (or pass it) to the reviewer's real owner/name."
-          exit 1
-
-      - name: Check out the reviewer (not the code under review)
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ inputs.reviewer-repository }}
-          ref: ${{ inputs.reviewer-ref }}
-          path: .ai-code-reviewer
-          token: ${{ secrets.REVIEWER_REPO_TOKEN || github.token }}
-          persist-credentials: false
-
       - name: Review
         id: review
-        uses: ./.ai-code-reviewer
+        # Keep this tag in step with the tag callers use for this workflow.
+        uses: rajtiller/ai-code-reviewer@v1
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           token: ${{ github.token }}
